@@ -1,0 +1,315 @@
+
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drag & Play - Lab de Interação</title>
+    
+    <!-- Bibliotecas Externas -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f8fafc;
+            margin: 0;
+            overflow-x: hidden;
+        }
+        /* Garantir que o container ocupe a altura disponível no embed do Google Sites */
+        #root {
+            min-height: 100vh;
+        }
+    </style>
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@^19.2.4",
+    "lucide-react": "https://esm.sh/lucide-react@^0.563.0",
+    "react/": "https://esm.sh/react@^19.2.4/",
+    "framer-motion": "https://esm.sh/framer-motion@^12.30.0",
+    "@google/genai": "https://esm.sh/@google/genai@^1.39.0"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect } from 'https://esm.sh/react@19.2.4';
+        import ReactDOM from 'https://esm.sh/react-dom@19.2.4/client';
+        import { motion, Reorder, AnimatePresence } from 'https://esm.sh/framer-motion@12.30.0';
+        import { 
+            Sparkles, LayoutGrid, Shapes, ArrowLeft, RefreshCw, 
+            CheckCircle2, Trophy, MessageCircle, BrainCircuit, X, Loader2 
+        } from 'https://esm.sh/lucide-react@0.563.0';
+        import { GoogleGenAI } from "https://esm.sh/@google/genai@1.39.0";
+
+        // --- ENUMS E TIPOS ---
+        const GameType = {
+            SHAPE_SORTER: 'SHAPE_SORTER',
+            PUZZLE: 'PUZZLE'
+        };
+
+        // --- COMPONENTES AUXILIARES ---
+
+        const ShapeIcon = ({ type, size, fill }) => {
+            switch (type) {
+                case 'circle': return <svg width={size} height={size} viewBox="0 0 24 24" fill={fill}><circle cx="12" cy="12" r="10"/></svg>;
+                case 'square': return <svg width={size} height={size} viewBox="0 0 24 24" fill={fill}><rect x="3" y="3" width="18" height="18" rx="4"/></svg>;
+                case 'triangle': return <svg width={size} height={size} viewBox="0 0 24 24" fill={fill}><path d="M12 2L2 22H22L12 2Z"/></svg>;
+                case 'star': return <svg width={size} height={size} viewBox="0 0 24 24" fill={fill}><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/></svg>;
+                default: return null;
+            }
+        };
+
+        const GeminiGuide = ({ gameType }) => {
+            const [isOpen, setIsOpen] = useState(false);
+            const [loading, setLoading] = useState(false);
+            const [response, setResponse] = useState(null);
+
+            const getHint = async () => {
+                setLoading(true);
+                setIsOpen(true);
+                try {
+                    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+                    const prompt = `Você é um guia divertido e inteligente de um jogo de "clique e arraste". 
+                    O usuário está jogando: ${gameType === 'home' ? 'Menu Principal' : gameType}.
+                    Dê uma dica curta, amigável e encorajadora em português sobre como jogar ou um fato curioso sobre interação humano-computador relacionada a arrastar itens.
+                    Mantenha abaixo de 150 caracteres.`;
+
+                    const result = await ai.models.generateContent({
+                        model: 'gemini-3-flash-preview',
+                        contents: prompt,
+                    });
+                    
+                    setResponse(result.text || "Continue tentando! Você é incrível.");
+                } catch (error) {
+                    console.error(error);
+                    setResponse("Estou processando novos segredos para você. Tente novamente em breve!");
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            useEffect(() => { setResponse(null); }, [gameType]);
+
+            return (
+                <div className="relative">
+                    <button onClick={getHint} className="flex items-center gap-2 bg-indigo-50 text-indigo-700 px-4 py-2 rounded-xl font-bold hover:bg-indigo-100 transition-colors">
+                        <BrainCircuit size={18} />
+                        <span className="hidden sm:inline">Dica da IA</span>
+                    </button>
+                    <AnimatePresence>
+                        {isOpen && (
+                            <motion.div initial={{ opacity: 0, y: 10, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                                className="absolute top-14 right-0 w-72 sm:w-80 bg-white shadow-2xl rounded-2xl border border-slate-100 p-6 z-[100]">
+                                <div className="flex justify-between items-start mb-4">
+                                    <div className="flex items-center gap-2 text-indigo-600">
+                                        <MessageCircle size={18} />
+                                        <span className="text-xs font-bold uppercase tracking-wider text-nowrap">Gemini Guide</span>
+                                    </div>
+                                    <button onClick={() => setIsOpen(false)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+                                </div>
+                                <div className="text-slate-700 leading-relaxed text-sm">
+                                    {loading ? (
+                                        <div className="flex flex-col items-center gap-3 py-4">
+                                            <Loader2 size={24} className="animate-spin text-indigo-500" />
+                                            <p className="animate-pulse">Consultando a IA...</p>
+                                        </div>
+                                    ) : (
+                                        <p>{response || "Clique para uma dica especial!"}</p>
+                                    )}
+                                </div>
+                                {!loading && (
+                                    <div className="mt-4 pt-4 border-t border-slate-50 flex justify-end">
+                                        <button onClick={() => setIsOpen(false)} className="text-xs font-bold text-indigo-600 hover:underline">Fechar</button>
+                                    </div>
+                                )}
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+                </div>
+            );
+        };
+
+        // --- JOGOS ---
+
+        const ShapeSorter = ({ onBack, onWin }) => {
+            const initialShapes = [
+                { id: '1', type: 'circle', color: '#6366f1', isPlaced: false },
+                { id: '2', type: 'square', color: '#f43f5e', isPlaced: false },
+                { id: '3', type: 'triangle', color: '#10b981', isPlaced: false },
+                { id: '4', type: 'star', color: '#f59e0b', isPlaced: false },
+            ];
+            const [shapes, setShapes] = useState(initialShapes);
+            const [won, setWon] = useState(false);
+
+            const handleDragEnd = (shape, info) => {
+                const targetEl = document.getElementById(`target-${shape.id}`);
+                if (!targetEl) return;
+                const rect = targetEl.getBoundingClientRect();
+                const buffer = 40;
+                const isOver = info.point.x > rect.left - buffer && info.point.x < rect.right + buffer && 
+                               info.point.y > rect.top - buffer && info.point.y < rect.bottom + buffer;
+
+                if (isOver) {
+                    setShapes(prev => prev.map(s => s.id === shape.id ? { ...s, isPlaced: true } : s));
+                }
+            };
+
+            useEffect(() => {
+                if (shapes.every(s => s.isPlaced)) { setWon(true); onWin(); }
+            }, [shapes]);
+
+            return (
+                <div className="max-w-5xl mx-auto">
+                    <div className="flex justify-between items-center mb-6">
+                        <button onClick={onBack} className="flex items-center gap-2 text-slate-600 hover:text-indigo-600 font-semibold"><ArrowLeft size={20} /> Menu</button>
+                        <button onClick={() => { setShapes(initialShapes); setWon(false); }} className="text-slate-500 hover:bg-slate-200 p-2 rounded-full"><RefreshCw size={20} /></button>
+                    </div>
+                    <div className="bg-white p-8 sm:p-12 rounded-[2rem] shadow-xl border border-slate-100 flex flex-col md:flex-row gap-12 items-center justify-around relative">
+                        <div className="grid grid-cols-2 gap-6 order-2 md:order-1">
+                            {shapes.map(s => (
+                                <div key={s.id} id={`target-${s.id}`} className="w-24 h-24 sm:w-32 sm:h-32 rounded-3xl border-4 border-dashed border-slate-100 flex items-center justify-center bg-slate-50 relative">
+                                    <div className="opacity-10"><ShapeIcon type={s.type} size={48} fill="currentColor" /></div>
+                                    {s.isPlaced && <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute" style={{ color: s.color }}><ShapeIcon type={s.type} size={64} fill="currentColor" /></motion.div>}
+                                </div>
+                            ))}
+                        </div>
+                        <div className="flex flex-wrap md:flex-col gap-6 order-1 md:order-2">
+                            {shapes.filter(s => !s.isPlaced).map(s => (
+                                <motion.div key={s.id} drag dragSnapToOrigin={true} onDragEnd={(_, info) => handleDragEnd(s, info)} whileHover={{ scale: 1.1 }} whileDrag={{ scale: 1.2, zIndex: 100 }}
+                                    className="cursor-grab active:cursor-grabbing p-4 rounded-2xl bg-white shadow-md border border-slate-100" style={{ color: s.color }}>
+                                    <ShapeIcon type={s.type} size={48} fill="currentColor" />
+                                </motion.div>
+                            ))}
+                        </div>
+                        {won && (
+                            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="absolute inset-0 bg-white/95 z-50 flex flex-col items-center justify-center p-6 text-center rounded-[2rem]">
+                                <CheckCircle2 size={64} className="text-emerald-500 mb-4" />
+                                <h2 className="text-3xl font-bold mb-2">Excelente!</h2>
+                                <button onClick={() => { setShapes(initialShapes); setWon(false); }} className="bg-indigo-600 text-white px-6 py-2 rounded-xl font-bold mt-4">Jogar de novo</button>
+                            </motion.div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const PuzzleGame = ({ onBack, onWin }) => {
+            const initialPieces = [
+                { id: 1, content: 'P', color: '#3b82f6' }, { id: 2, content: 'U', color: '#8b5cf6' },
+                { id: 3, content: 'Z', color: '#ec4899' }, { id: 4, content: 'Z', color: '#ef4444' },
+                { id: 5, content: 'L', color: '#f59e0b' }, { id: 6, content: 'E', color: '#10b981' },
+            ];
+            const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
+            const [items, setItems] = useState([]);
+            const [hasWon, setHasWon] = useState(false);
+
+            useEffect(() => { setItems(shuffle(initialPieces)); }, []);
+            useEffect(() => {
+                if (items.length > 0 && items.every((item, i) => item.id === initialPieces[i].id)) {
+                    setHasWon(true); onWin();
+                }
+            }, [items]);
+
+            return (
+                <div className="max-w-xl mx-auto">
+                    <div className="flex justify-between items-center mb-6">
+                        <button onClick={onBack} className="flex items-center gap-2 text-slate-600 hover:text-emerald-600 font-semibold"><ArrowLeft size={20} /> Menu</button>
+                        <button onClick={() => { setItems(shuffle(initialPieces)); setHasWon(false); }} className="p-2 hover:bg-slate-200 rounded-full"><RefreshCw size={20} /></button>
+                    </div>
+                    <div className="text-center mb-8">
+                        <h2 className="text-2xl font-bold">Ordene as Letras</h2>
+                        <p className="text-slate-500 text-sm">Arraste para formar "PUZZLE"</p>
+                    </div>
+                    <div className="bg-white p-6 rounded-[2rem] shadow-xl border border-slate-100">
+                        <Reorder.Group axis="y" values={items} onReorder={setItems} className="space-y-3">
+                            {items.map(item => (
+                                <Reorder.Item key={item.id} value={item} className="cursor-grab active:cursor-grabbing">
+                                    <div className="flex items-center justify-between p-5 bg-slate-50 rounded-2xl border-2 border-transparent hover:border-emerald-200 transition-all">
+                                        <span className="text-3xl font-black" style={{ color: item.color }}>{item.content}</span>
+                                        <div className="flex gap-1 opacity-20"><div className="w-1 h-4 bg-slate-900 rounded-full"/><div className="w-1 h-4 bg-slate-900 rounded-full"/></div>
+                                    </div>
+                                </Reorder.Item>
+                            ))}
+                        </Reorder.Group>
+                        {hasWon && (
+                            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mt-8 p-6 bg-emerald-50 rounded-2xl border-2 border-emerald-100 text-center">
+                                <Trophy size={40} className="text-emerald-500 mx-auto mb-2" />
+                                <h3 className="text-xl font-bold text-emerald-900">Sucesso!</h3>
+                                <button onClick={() => { setItems(shuffle(initialPieces)); setHasWon(false); }} className="mt-4 bg-emerald-600 text-white px-8 py-2 rounded-xl font-bold">Novo Embaralhar</button>
+                            </motion.div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // --- APP PRINCIPAL ---
+
+        const App = () => {
+            const [state, setState] = useState({ currentView: 'home', score: 0 });
+            const navigate = (view) => setState(prev => ({ ...prev, currentView: view }));
+
+            return (
+                <div className="min-h-screen bg-slate-50 flex flex-col">
+                    <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 py-3 flex justify-between items-center shadow-sm">
+                        <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('home')}>
+                            <div className="bg-indigo-600 p-2 rounded-lg text-white"><Sparkles size={18} /></div>
+                            <h1 className="text-lg font-extrabold tracking-tight">Drag & Play</h1>
+                        </div>
+                        <div className="flex items-center gap-4">
+                            <span className="text-xs font-bold bg-amber-100 text-amber-700 px-3 py-1 rounded-full uppercase">Score: {state.score}</span>
+                            <GeminiGuide gameType={state.currentView} />
+                        </div>
+                    </header>
+
+                    <main className="flex-1 p-6">
+                        <AnimatePresence mode="wait">
+                            <motion.div key={state.currentView} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                                {state.currentView === 'home' ? (
+                                    <div className="max-w-4xl mx-auto py-8">
+                                        <div className="text-center mb-12">
+                                            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 mb-4">Lab de Interação</h2>
+                                            <p className="text-slate-500">Pratique suas habilidades de arrastar e soltar!</p>
+                                        </div>
+                                        <div className="grid md:grid-cols-2 gap-6">
+                                            <button onClick={() => navigate(GameType.SHAPE_SORTER)} className="group bg-white p-8 rounded-[2rem] border-2 border-slate-100 hover:border-indigo-500 transition-all text-left">
+                                                <div className="bg-indigo-100 text-indigo-600 p-3 rounded-xl w-fit mb-4"><Shapes size={28} /></div>
+                                                <h3 className="text-xl font-bold mb-1">Formas Geométricas</h3>
+                                                <p className="text-slate-500 text-sm">Encaixe os objetos nos contornos corretos.</p>
+                                            </button>
+                                            <button onClick={() => navigate(GameType.PUZZLE)} className="group bg-white p-8 rounded-[2rem] border-2 border-slate-100 hover:border-emerald-500 transition-all text-left">
+                                                <div className="bg-emerald-100 text-emerald-600 p-3 rounded-xl w-fit mb-4"><LayoutGrid size={28} /></div>
+                                                <h3 className="text-xl font-bold mb-1">Quebra-Letras</h3>
+                                                <p className="text-slate-500 text-sm">Ordene os blocos para formar a palavra.</p>
+                                            </button>
+                                        </div>
+                                    </div>
+                                ) : state.currentView === GameType.SHAPE_SORTER ? (
+                                    <ShapeSorter onBack={() => navigate('home')} onWin={() => setState(s => ({ ...s, score: s.score + 10 }))} />
+                                ) : (
+                                    <PuzzleGame onBack={() => navigate('home')} onWin={() => setState(s => ({ ...s, score: s.score + 25 }))} />
+                                )}
+                            </motion.div>
+                        </AnimatePresence>
+                    </main>
+                    <footer className="p-4 text-center text-[10px] text-slate-300 font-bold uppercase tracking-widest">
+                        Interatividade Experimental • 2024
+                    </footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>
